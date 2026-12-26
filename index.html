@@ -1,13 +1,13 @@
 <!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><title>HabitFlow</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
 <style>
-:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211e;--mute:#6b7a75;--line:#e1e7e5;--acc:#0f766e;--ok:#22a565;--bad:#e05252}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1513;--card:#19211f;--ink:#eef4f2;--mute:#93a29d;--line:#2a3532;--acc:#3cc4b4}}
+:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#17211e;--mute:#6b7a75;--line:#e1e7e5;--acc:#0f766e;--ok:#22a565;--bad:#e05252}
+*{touch-action:manipulation}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))}
 main{max-width:480px;margin:auto;padding:16px}h1{font-size:30px;margin:8px 0 16px}h2{font-size:18px;margin:24px 0 8px}small{color:var(--mute)}
-.card{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:8px}.row{display:flex;gap:10px;align-items:center}.grow{flex:1;min-width:0}.wrap{flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}.row{display:flex;gap:10px;align-items:center}.grow{flex:1;min-width:0}.wrap{flex-wrap:wrap}
 button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 .pri{background:var(--acc);border-color:var(--acc);color:#fff}.chk{width:44px;height:44px;border-radius:50%;border:2px solid var(--c);padding:0;flex:none}.on{background:var(--c);color:#fff}
 .ring{width:150px;height:150px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--line) 0)}
@@ -16,7 +16,7 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);b
 nav button{flex:1;border:0;font-size:12px;color:var(--mute);padding:10px 0}nav .sel{color:var(--acc);font-weight:700}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal button{padding:8px 0}
 dialog{width:min(92vw,440px);border:0;border-radius:18px;background:var(--bg);color:var(--ink)}dialog label{display:block;margin:8px 0;font-size:14px}dialog input:not([type=checkbox]),dialog select{display:block;width:100%}
-svg{width:100%;height:120px}
+svg{display:block;width:100%;height:auto}svg text{font-size:10px;fill:var(--mute)}
 </style>
 <main id="app"></main><nav id="nav"></nav><dialog id="dlg"></dialog>
 <script>
@@ -58,19 +58,24 @@ function skip(id){set(id,day,S.logs[day]?.[id]?.s=='skip'?null:{s:'skip'})}
 function undoLast(){const u=undo.pop();if(!u)return;const[id,k,old]=u,l=S.logs[k]??={};old?l[id]=old:delete l[id];save();render()}
 function all(){const l=S.habits.filter(h=>due(h,day)&&!done(h,day)&&log(h,day)?.s!='skip');if(!l.length||!confirm(`Mark ${l.length} habits completed?`))return;l.forEach(h=>set(h.id,day,{s:'done',v:h.target||1}))}
 function list(){const l=S.habits.filter(h=>due(h,day));return l.map(h=>{const e=log(h,day)||{},d=e.s=='done';return`<div class="card row" style="--c:${esc(h.color)}"><button class="chk ${d?'on':''}" aria-label="Toggle ${esc(h.name)}" onclick="tick('${h.id}')">${d?'✓':esc(h.icon)}</button><div class="grow"><b>${esc(h.name)}</b><br><small>${esc([h.time,h.cat,h.type=='quit'?'avoid':'',h.type=='quantity'?`${e.v||0}/${h.target} ${h.unit}`:'',e.s=='skip'?'skipped':'',e.n].filter(Boolean).join(', '))}</small></div><button aria-label="Note" onclick="note('${h.id}')">✎</button><button onclick="skip('${h.id}')">${e.s=='skip'?'Unskip':'Skip'}</button></div>`}).join('')||'<div class="card">Nothing scheduled. Add a habit in Habits.</div>'}
+// completion % per day; days with nothing scheduled are left out
+function chart(n){const pts=[...Array(n)].map((_,i)=>{const k=add(today(),i+1-n),x=dayInfo(k);return{k,i,p:x.n?x.p:null}}),v=pts.filter(q=>q.p!==null);
+ if(!v.length)return'<div class="card">Add a habit to see your progress here.</div>';
+ const X=i=>34+i*(274/(n-1)),Y=p=>130-p*1.1,avg=Math.round(v.reduce((s,q)=>s+q.p,0)/v.length);
+ return`<div class="card"><b>Average: ${avg}%</b><svg viewBox="0 0 320 148">${[0,25,50,75,100].map(g=>`<line x1="30" x2="312" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="0" y="${Y(g)+3}">${g}%</text>`).join('')}<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${v.map(q=>X(q.i)+','+Y(q.p)).join(' ')}"/>${v.map(q=>`<circle cx="${X(q.i)}" cy="${Y(q.p)}" r="${n>30?2:3.5}" fill="var(--acc)"/>${n==7?`<text x="${X(q.i)}" y="${Y(q.p)-7}" text-anchor="middle">${q.p}%</text>`:''}<circle cx="${X(q.i)}" cy="${Y(q.p)}" r="${Math.max(2,130/n)}" fill="transparent" onclick="this.closest('.card').querySelector('small').textContent='${q.k}: ${q.p}%'"/>`).join('')}<text x="34" y="145">${pts[0].k.slice(5)}</text><text x="312" y="145" text-anchor="end">${today().slice(5)}</text></svg><small>Tap a point for details</small></div>`}
 const views={
-Home(){const i=dayInfo(day);return`<h1>${day==today()?'Today':day}</h1><div class="ring" style="--p:${i.p}"><b>${i.p}%</b></div><p style="text-align:center">${i.d} of ${i.n} completed, ${i.n-i.d} remaining<br><small>${i.n&&i.d==i.n?'🎉 All done. Great work!':'One small step still counts.'}</small></p><div class="row wrap"><button class="pri" onclick="edit()">Add habit</button><button onclick="all()">Complete all</button><button onclick="undoLast()">Undo</button>${day!=today()?'<button onclick="day=today();render()">Back to today</button>':''}</div><h2>Habits</h2>${list()}`},
+Home(){const i=dayInfo(day);return`<h1>${day==today()?'Today':day}</h1><div class="ring" style="--p:${i.p}"><b>${i.p}%</b></div><p style="text-align:center">${i.d} of ${i.n} completed, ${i.n-i.d} remaining<br><small>${i.n&&i.d==i.n?'🎉 All done. Great work!':'One small step still counts.'}</small></p><div class="row wrap"><button class="pri" onclick="edit()">Add habit</button><button onclick="all()">Complete all</button><button onclick="undoLast()">Undo</button>${day!=today()?'<button onclick="day=today();render()">Back to today</button>':''}</div><h2>Habits</h2>${list()}<h2>Last 7 days</h2>${chart(7)}`},
 Habits(){return`<h1>Habits</h1><button class="pri" onclick="edit()">Add habit</button><h2></h2>`+S.habits.map(h=>`<div class="card row"><span>${esc(h.icon)}</span><div class="grow">${esc(h.name)}<br><small>${h.archived?'Archived':paused(h,today())?'Paused':esc(h.cat)}</small></div><button onclick="edit('${h.id}')">Edit</button></div>`).join('')},
 Calendar(){const f=date(month+'-01'),n=new Date(f.getFullYear(),f.getMonth()+1,0).getDate();let c=['Sa','Su','Mo','Tu','We','Th','Fr'].map(d=>`<small>${d}</small>`).join('')+'<i></i>'.repeat((f.getDay()+1)%7);
  for(let d=1;d<=n;d++){const k=month+'-'+String(d).padStart(2,'0'),i=dayInfo(k),past=k<=today();c+=`<button ${past?'':'disabled style="opacity:.35"'} ${past&&i.n?`style="background:${i.d==i.n?'var(--ok)':i.d?'#d99a20':k<today()?'var(--bad)':'var(--card)'}"`:''} onclick="day='${k}';go('Home')">${d}<br><small style="color:inherit">${past&&i.n?i.p+'%':'·'}</small></button>`}
  return`<h1>Calendar</h1><div class="row"><button onclick="shift(-1)">‹</button><b class="grow" style="text-align:center">${f.toLocaleDateString('en',{month:'long',year:'numeric'})}</b><button onclick="shift(1)">›</button></div><h2></h2><div class="cal">${c}</div>`},
-Analytics(){const t=today(),from=add(t,1-range),ks=[...Array(range)].map((_,i)=>add(from,i)),w=300/range;
+Analytics(){const t=today(),from=add(t,1-range);
  const hs=S.habits.filter(h=>!h.archived).map(h=>({h,all:stats(h),r:stats(h,from),prev:stats(h,add(from,-range),add(from,-1))}));
  const sum=f=>{const a=hs.reduce((s,x)=>s+x[f].ok,0),b=a+hs.reduce((s,x)=>s+x[f].miss,0);return b?Math.round(a/b*100):null},now=sum('r'),before=sum('prev');
  const rk=hs.filter(x=>x.r.rate!==null).sort((a,b)=>b.r.rate-a.r.rate);
- return`<h1>Analytics</h1><div class="row">${[7,30,90].map(r=>`<button class="${r==range?'pri':''}" onclick="range=${r};render()">${r} days</button>`).join('')}</div><h2>Daily completion</h2><div class="card"><svg viewBox="0 0 300 100" preserveAspectRatio="none">${ks.map((k,i)=>{const p=dayInfo(k).p;return`<rect x="${i*w}" y="0" width="${w}" height="100" fill="transparent" onclick="$('#tip').textContent='${k}: ${p}%'"/><rect pointer-events="none" x="${i*w}" y="${100-p}" width="${w*.7}" height="${p}" fill="var(--acc)"/>`}).join('')}</svg><small id="tip">Tap a bar for details</small></div>
+ return`<h1>Analytics</h1><div class="row">${[7,30,90].map(r=>`<button class="${r==range?'pri':''}" onclick="range=${r};render()">${r} days</button>`).join('')}</div><h2>Completion rate</h2>${chart(range)}
  <div class="card">Consistency: <b>${now??'–'}%</b>${before!==null&&now!==null?`, ${now>=before?'up':'down'} ${Math.abs(now-before)} points on the previous ${range} days`:''}${rk.length>1?`<br>Most consistent: ${esc(rk[0].h.name)}<br>Needs attention: ${esc(rk.at(-1).h.name)}`:''}</div>`+hs.map(({h,all,r})=>`<div class="card"><b>${esc(h.icon)} ${esc(h.name)}</b> <small>${r.rate??'–'}% in range</small><br>Streak ${all.cur}${all.unit}, best ${all.best}${all.unit}<br><small>${all.ok} completed, ${all.miss} missed, ${all.rate??'–'}% overall</small></div>`).join('')},
-Profile(){return`<h1>Profile</h1><div class="row wrap"><button onclick="backup()">Export backup</button><button onclick="$('#file').click()">Restore backup</button><button onclick="csv()">Export CSV</button><button onclick="ics()">Calendar reminders</button><button onclick="wipe()">Clear all data</button></div><input id="file" type="file" accept=".json" hidden onchange="restore(this.files[0])"><p><small>Data stays on this phone. Export a backup every week. Light and dark follow your iPhone setting.</small></p>`}};
+Profile(){return`<h1>Profile</h1><div class="row wrap"><button onclick="backup()">Export backup</button><button onclick="$('#file').click()">Restore backup</button><button onclick="csv()">Export CSV</button><button onclick="ics()">Calendar reminders</button><button onclick="wipe()">Clear all data</button></div><input id="file" type="file" accept=".json" hidden onchange="restore(this.files[0])"><p><small>Data stays on this phone. Export a backup every week.</small></p>`}};
 function render(){$('#app').innerHTML=views[view]();$('#nav').innerHTML=Object.keys(views).map(v=>`<button class="${v==view?'sel':''}" onclick="${v=='Home'?'day=today();':''}go('${v}')">${v}</button>`).join('')}
 function go(v){view=v;render();scrollTo(0,0)}
 function shift(n){const d=date(month+'-01');d.setMonth(d.getMonth()+n);month=key(d).slice(0,7);render()}
